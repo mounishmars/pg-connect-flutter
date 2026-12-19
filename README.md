@@ -38,6 +38,12 @@ Inspect the scan summary before relying on native coverage. Unsupported
 ecosystems, unresolved projects and path dependencies may also be omitted.
 Local developer Firebase configuration and API keys must not be added to Git.
 
+The Android app constrains transitive Kotlin serialization libraries through
+the 1.13.0 BOM to include the JSON nesting fix. FOSSA also scans plugin and
+build-tool configurations separately, so older versions may still appear in
+its report. Check the relevant dependency configuration before remediation;
+do not assume a reported dependency is present in the release app.
+
 ## Local development
 
 Run the backend with the `dev` profile and PostgreSQL first. For the backend

@@ -53,6 +53,11 @@ android {
     }
 }
 
+dependencies {
+    // Keep transitive serialization libraries on the version with bounded JSON nesting.
+    implementation(platform("org.jetbrains.kotlinx:kotlinx-serialization-bom:1.13.0"))
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
