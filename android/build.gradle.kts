@@ -55,10 +55,16 @@ rootProject.layout.buildDirectory.value(newBuildDir)
 subprojects {
     plugins.withId("com.android.library") {
         when (project.name) {
-            "stripe_android" -> dependencies.add(
-                "implementation",
-                dependencies.platform("org.jetbrains.kotlinx:kotlinx-serialization-bom:1.13.0")
-            )
+            "stripe_android" -> {
+                dependencies.add(
+                    "implementation",
+                    dependencies.platform("org.jetbrains.kotlinx:kotlinx-serialization-bom:1.13.0")
+                )
+                dependencies.add(
+                    "implementation",
+                    dependencies.platform("androidx.compose:compose-bom:2024.01.00")
+                )
+            }
             "firebase_core" -> dependencies.constraints.add(
                 "implementation",
                 "com.google.android.gms:play-services-basement:18.9.0"

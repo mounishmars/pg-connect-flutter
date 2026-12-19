@@ -47,9 +47,10 @@ do not assume a reported dependency is present in the release app.
 Android lint and Unified Test Platform configurations override specific older
 Apache Commons Lang, HttpClient, Guava, Bouncy Castle and Kotlin runtime
 versions; the test platform also overrides older Netty versions. Individual
-plugin configurations align Kotlin serialization, Play Services and the Kotlin
-runtime with the app. Recheck these constraints when upgrading their owning
-plugins, and run instrumented tests on a device after changing build tools.
+plugin configurations align Kotlin serialization, the Compose BOM, Play Services
+and the Kotlin runtime. The Compose BOM update does not change the resolved
+release runtime library versions. Recheck these constraints when upgrading their
+owning plugins, and run instrumented tests on a device after changing build tools.
 
 The Kotlin plugin separately pins an older compiler for its ABI compatibility
 classpath. It can appear in FOSSA even though the app uses Kotlin 2.5.0; do not
