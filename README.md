@@ -44,6 +44,17 @@ build-tool configurations separately, so older versions may still appear in
 its report. Check the relevant dependency configuration before remediation;
 do not assume a reported dependency is present in the release app.
 
+Android lint and Unified Test Platform configurations override specific older
+Apache Commons Lang, HttpClient, Guava, Bouncy Castle and Kotlin runtime
+versions; the test platform also overrides older Netty versions. Individual
+plugin configurations align Kotlin serialization, Play Services and the Kotlin
+runtime with the app. Recheck these constraints when upgrading their owning
+plugins, and run instrumented tests on a device after changing build tools.
+
+The Kotlin plugin separately pins an older compiler for its ABI compatibility
+classpath. It can appear in FOSSA even though the app uses Kotlin 2.5.0; do not
+override this compatibility classpath without a supported upstream update.
+
 ## Local development
 
 Run the backend with the `dev` profile and PostgreSQL first. For the backend
