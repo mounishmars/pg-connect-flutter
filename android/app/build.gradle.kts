@@ -21,7 +21,7 @@ if (firebaseConfig.isFile) {
 
 android {
     namespace = "com.example.pg_connect"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

@@ -3,11 +3,16 @@ allprojects {
         google()
         mavenCentral()
     }
+    
 
 configurations.configureEach {
         resolutionStrategy {
             force("org.jetbrains:annotations:26.0.2")
             force("com.google.android.gms:play-services-maps:19.2.0")
+            force("org.jetbrains.kotlin:kotlin-stdlib:2.5.0")
+            force("org.jetbrains.kotlin:kotlin-compiler-embeddable:2.5.0")
+            force("com.google.maps.android:android-maps-utils:4.5.2")
+
         }
     }
 
@@ -38,7 +43,7 @@ configurations.configureEach {
                 }
                 if (requested.group == "org.jetbrains.kotlin" &&
                     requested.name == "kotlin-stdlib" &&
-                    requested.version in listOf("1.8.21", "1.9.0", "2.2.10")) {
+                    requested.version in listOf("1.8.21", "1.9.0", "2.2.10", "2.4.0")) {
                     useVersion("2.5.0")
                     because("Update the Kotlin runtime used by Android build tools")
                 }
@@ -61,6 +66,9 @@ rootProject.layout.buildDirectory.value(newBuildDir)
 
 subprojects {
     plugins.withId("com.android.library") {
+         extensions.configure<com.android.build.gradle.LibraryExtension>("android") {
+            compileSdk = 37
+        }
         when (project.name) {
             "stripe_android" -> {
                 dependencies.add(
@@ -93,6 +101,8 @@ subprojects {
 subprojects {
     project.evaluationDependsOn(":app")
 }
+
+
 
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
