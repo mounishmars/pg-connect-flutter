@@ -36,6 +36,8 @@ class PushNotifications {
         .listen((_) => updates.add(const PushUpdate()));
     opened = FirebaseMessaging.onMessageOpenedApp
         .listen((_) => updates.add(const PushUpdate(openInbox: true)));
+    // The backend sends to FCM tokens; onRegistered supplies installation IDs.
+    // ignore: deprecated_member_use
     refreshed = FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
       final user = userId();
       if (user == null || user != activeUser) return;
@@ -92,6 +94,7 @@ class PushNotifications {
 
   Future<void> activate(String user) async {
     await FirebaseMessaging.instance.setAutoInitEnabled(true);
+    // ignore: deprecated_member_use
     final token = await FirebaseMessaging.instance.getToken();
     if (token == null || token.isEmpty) {
       throw StateError(
@@ -116,11 +119,13 @@ class PushNotifications {
     final user = userId();
     activeUser = null;
     if (user != null) await storage.delete(key: 'push-enabled-$user');
+    // ignore: deprecated_member_use
     final token = await FirebaseMessaging.instance.getToken();
     if (token != null) {
       await api.dio.delete<void>('/push-devices', data: {'token': token});
     }
     await FirebaseMessaging.instance.setAutoInitEnabled(false);
+    // ignore: deprecated_member_use
     await FirebaseMessaging.instance.deleteToken();
   }
 

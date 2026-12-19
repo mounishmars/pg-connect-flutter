@@ -21,7 +21,7 @@ if (firebaseConfig.isFile) {
 
 android {
     namespace = "com.example.pg_connect"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -51,6 +51,11 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+}
+
+dependencies {
+    // Keep transitive serialization libraries on the version with bounded JSON nesting.
+    implementation(platform("org.jetbrains.kotlinx:kotlinx-serialization-bom:1.13.0"))
 }
 
 kotlin {

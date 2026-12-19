@@ -1,5 +1,61 @@
 # PG Connect Flutter starter
 
+## FOSSA dependency scanning
+
+The `FOSSA` GitHub Actions workflow analyzes the Flutter dependency graph, then
+fails the **FOSSA dependency policy** job if FOSSA reports more than five
+issues. The limit includes all reported policy and vulnerability issues,
+regardless of severity. It runs on pushes to `main`, same-repository pull requests
+targeting `main`, and manual dispatch.
+Fork pull requests are skipped because repository secrets are unavailable to
+untrusted forks; do not treat a skipped check as a successful scan.
+Push scans run after GitHub receives the push; use a required pull-request check
+to block merges that fail the policy.
+
+To enable it:
+
+1. Create a FOSSA organization and API key with permission to analyze and test
+   projects. Configure the organization's licensing and security policies.
+2. In GitHub, add the key as the repository Actions secret `FOSSA_API_KEY`
+   (**Settings > Secrets and variables > Actions**). Never paste it into code,
+   issues, logs, or chat. Configure the backend repository separately.
+3. Merge this workflow into the default branch and run **Actions > FOSSA > Run
+   workflow**. Inspect the analysis summary and FOSSA dashboard for the Dart
+   graph, strategy fallback warnings and findings.
+   The job fails explicitly if the secret is missing, analysis or the policy
+   check fails, or the issue limit is exceeded. A full-access API token is
+   required to read issue details. After confirming the baseline, configure GitHub branch
+   protection to require the job if desired.
+
+The workflow uses Flutter 3.50.1, the committed lockfile, Java 21 and a
+version-pinned, SHA-256-verified FOSSA CLI. FOSSA receives dependency graphs
+and project/revision metadata; CLI telemetry, first-party license scans and
+organization-wide custom license searches are disabled. The workflow does not
+enable snippet scans, vendor discovery, or source-archive uploads. A local scan
+with Java 21 also discovered Android Gradle dependencies, but Android coverage
+on the GitHub runner and iOS native dependencies have not been verified.
+Inspect the scan summary before relying on native coverage. Unsupported
+ecosystems, unresolved projects and path dependencies may also be omitted.
+Local developer Firebase configuration and API keys must not be added to Git.
+
+The Android app constrains transitive Kotlin serialization libraries through
+the 1.13.0 BOM to include the JSON nesting fix. FOSSA also scans plugin and
+build-tool configurations separately, so older versions may still appear in
+its report. Check the relevant dependency configuration before remediation;
+do not assume a reported dependency is present in the release app.
+
+Android lint and Unified Test Platform configurations override specific older
+Apache Commons Lang, HttpClient, Guava, Bouncy Castle and Kotlin runtime
+versions; the test platform also overrides older Netty versions. Individual
+plugin configurations align Kotlin serialization, the Compose BOM, Play Services
+and the Kotlin runtime. The Compose BOM update does not change the resolved
+release runtime library versions. Recheck these constraints when upgrading their
+owning plugins, and run instrumented tests on a device after changing build tools.
+
+The Kotlin plugin separately pins an older compiler for its ABI compatibility
+classpath. It can appear in FOSSA even though the app uses Kotlin 2.5.0; do not
+override this compatibility classpath without a supported upstream update.
+
 ## Local development
 
 Run the backend with the `dev` profile and PostgreSQL first. For the backend
@@ -163,6 +219,13 @@ for development only.
 
 Run the existing development-login tests with
 `flutter test --dart-define=DEVELOPMENT_OTP=true`.
+
+## CI quality and security checks
+
+The GitHub Actions workflow runs Flutter analysis and tests on every push.
+It can also be started manually from the Actions tab. It does not currently
+run dedicated secret, infrastructure-as-code, or dependency-policy scans.
+CI uses Flutter 3.50.1; the app requires Flutter 3.47 or newer.
 
 ## Connected screens
 

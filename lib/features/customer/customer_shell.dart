@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/data_providers.dart';
@@ -129,8 +129,8 @@ class CustomerInvoices extends ConsumerWidget {
           const EditorialHeading('Your invoices',
             subtitle: 'Stay on top of the little things.'),
           const SizedBox(height: 8),
-          Text(stripeTestCheckout ? 'Stripe test checkout requires local test configuration.' :
-            'Razorpay test payments only. Live payments are disabled.', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+          const Text(stripeTestCheckout ? 'Stripe test checkout requires local test configuration.' :
+            'Razorpay test payments only. Live payments are disabled.', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
           const SizedBox(height: 16),
           if (items.isEmpty)
             const EmptyPanel(icon: Icons.receipt_long_outlined, title: 'No invoices yet',
@@ -215,7 +215,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             }), child: const Text('Apply for owner access')),
           OutlinedButton(onPressed: busy ? null : () => run(controller.refreshProfile), child: const Text('Refresh account status')),
           OutlinedButton(onPressed: busy ? null : () => run(controller.signOut),
-            child: Text(firebaseAuthEnabled ? 'Sign out on all devices' : 'Sign out')),
+            child: const Text(firebaseAuthEnabled ? 'Sign out on all devices' : 'Sign out')),
         ]),
         if (auth.ownerId != null) ...[
           const SizedBox(height: 16),

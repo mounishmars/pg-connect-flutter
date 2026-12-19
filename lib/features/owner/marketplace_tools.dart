@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/data_providers.dart';
@@ -181,9 +181,11 @@ class _OwnerRefundScreenState extends ConsumerState<OwnerRefundScreen> {
   Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Payment and refund')),
     body: FutureBuilder<Json>(future: details, builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-      if (snapshot.hasError) return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(apiError(snapshot.error!)), TextButton(onPressed: () => setState(() => details = load()), child: const Text('Retry')),
-      ]));
+      if (snapshot.hasError) {
+        return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(apiError(snapshot.error!)), TextButton(onPressed: () => setState(() { details = load(); }), child: const Text('Retry')),
+        ]));
+      }
       final item = snapshot.requireData;
       return Form(key: form, child: ListView(padding: const EdgeInsets.all(20), children: [
         const Text('TEST MODE. Refunds are not instant. No live bank transfers.'),
@@ -196,7 +198,7 @@ class _OwnerRefundScreenState extends ConsumerState<OwnerRefundScreen> {
           maxLines: 3, validator: (v) => requiredText(v, 1000)),
         if (error != null) Text(error!, style: const TextStyle(color: Colors.red)),
         FilledButton(onPressed: busy || item['status'] != 'PAID' ? null : refund, child: const Text('Request test refund')),
-        OutlinedButton(onPressed: busy ? null : () => setState(() => details = load()), child: const Text('Refresh status')),
+        OutlinedButton(onPressed: busy ? null : () => setState(() { details = load(); }), child: const Text('Refresh status')),
       ]));
     }));
 }

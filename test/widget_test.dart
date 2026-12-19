@@ -1,14 +1,54 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pg_connect/app/pg_connect_app.dart';
+import 'package:pg_connect/app/router.dart';
 import 'package:pg_connect/core/api/api_client.dart';
+import 'package:pg_connect/core/auth/auth_controller.dart';
 import 'package:pg_connect/core/auth/token_storage.dart';
 import 'package:pg_connect/features/auth/login_screen.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 void main() {
+  testWidgets('routes preserve case-insensitive matching and login redirects', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final router = createRouter(const AuthState());
+    for (final path in ['/LoGiN', '/CuStOmEr', '/OwNeR']) {
+      expect(router.configuration.findMatch(Uri.parse(path)).isError, isFalse);
+    }
+
+    await tester.pumpWidget(ProviderScope(child: MaterialApp.router(routerConfig: router)));
+    await tester.pumpAndSettle();
+    router.go('/CuStOmEr');
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome to PG Connect'), findsOneWidget);
+    expect(router.routeInformationProvider.value.uri.path, '/login');
+    await tester.pumpWidget(const SizedBox.shrink());
+    router.dispose();
+  });
+
+  testWidgets('customers are redirected away from mixed-case owner and login routes', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final api = ApiClient(TokenStorage());
+    api.dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      handler.resolve(Response(requestOptions: request, statusCode: 200,
+        data: {'content': [], 'totalPages': 0, 'totalElements': 0}));
+    }));
+    final router = createRouter(const AuthState(isAuthenticated: true));
+    await tester.pumpWidget(ProviderScope(overrides: [apiClientProvider.overrideWithValue(api)],
+      child: MaterialApp.router(routerConfig: router)));
+    await tester.pumpAndSettle();
+    router.go('/OwNeR');
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/customer');
+    router.go('/LoGiN');
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/customer');
+    await tester.pumpWidget(const SizedBox.shrink());
+    router.dispose();
+  });
+
   testWidgets('shows the PG Connect login screen', (WidgetTester tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     await tester.pumpWidget(const ProviderScope(child: PgConnectApp()));
