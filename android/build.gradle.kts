@@ -4,6 +4,12 @@ allprojects {
         mavenCentral()
     }
 
+configurations.all {
+    resolutionStrategy {
+        force 'org.jetbrains:annotations:26.0.2'
+        force 'com.google.android.gms:play-services-maps:19.2.0'
+    }
+}
     configurations.configureEach {
         if (name == "androidLintTool" || name.startsWith("unified-test-platform-")) {
             resolutionStrategy.eachDependency {
