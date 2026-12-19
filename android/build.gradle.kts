@@ -4,12 +4,12 @@ allprojects {
         mavenCentral()
     }
 
-configurations.all {
-    resolutionStrategy {
-        force 'org.jetbrains:annotations:26.0.2'
-        force 'com.google.android.gms:play-services-maps:19.2.0'
+configurations.configureEach {
+        resolutionStrategy {
+            force("org.jetbrains:annotations:26.0.2")
+            force("com.google.android.gms:play-services-maps:19.2.0")
+        }
     }
-}
 
     configurations.configureEach {
         if (name == "androidLintTool" || name.startsWith("unified-test-platform-")) {
@@ -77,8 +77,8 @@ subprojects {
                 "com.google.android.gms:play-services-basement:18.9.0"
             )
             "razorpay_flutter" -> dependencies.constraints.add(
-                "implementation",
-                "com.google.android.gms:play-services-maps:18.0.2"
+               "implementation",
+                "com.google.android.gms:play-services-maps:19.2.0"
             )
             "package_info_plus" -> dependencies.constraints.add(
                 "implementation",
