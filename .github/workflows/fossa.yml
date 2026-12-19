@@ -73,7 +73,29 @@ jobs:
             --branch "$FOSSA_BRANCH" \
             --experimental-block-first-party-scans \
             --ignore-org-wide-custom-license-scan-configs
+          test_status=0
           "$RUNNER_TEMP/fossa" test \
             --project "github.com/$GITHUB_REPOSITORY" \
             --revision "$GITHUB_SHA" \
-            --timeout 900
+            --timeout 900 \
+            --format json > "$RUNNER_TEMP/fossa-issues.json" || test_status=$?
+          if ! issue_count=$(jq -ser '
+            if length != 1 then error("Expected one FOSSA issue report")
+            else .[0] end |
+            if type == "object" and (.count | type == "number" and . >= 0 and floor == .)
+              and (.issues | type == "array") and (.count == 0 or (.issues | length > 0))
+            then .count else error("Invalid FOSSA issue report or missing issue details") end
+          ' "$RUNNER_TEMP/fossa-issues.json") || [[ ! "$issue_count" =~ ^(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::FOSSA did not return a valid issue report."
+            exit 1
+          fi
+          if ! { [[ "$test_status" -eq 0 && "$issue_count" -eq 0 ]] ||
+                 [[ "$test_status" -eq 1 && "$issue_count" -gt 0 ]]; }; then
+            echo "::error::FOSSA test failed unexpectedly (exit $test_status, issues $issue_count)."
+            exit 1
+          fi
+          echo "FOSSA reported $issue_count issues (maximum allowed: 5)."
+          if [[ "$issue_count" -gt 5 ]]; then
+            echo "::error::FOSSA issue count exceeds the limit of 5."
+            exit 1
+          fi

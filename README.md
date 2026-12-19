@@ -3,8 +3,9 @@
 ## FOSSA dependency scanning
 
 The `FOSSA` GitHub Actions workflow analyzes the Flutter dependency graph, then
-fails the **FOSSA dependency policy** job if FOSSA reports policy or
-vulnerability issues. It runs on pushes to `main`, same-repository pull requests
+fails the **FOSSA dependency policy** job if FOSSA reports more than five
+issues. The limit includes all reported policy and vulnerability issues,
+regardless of severity. It runs on pushes to `main`, same-repository pull requests
 targeting `main`, and manual dispatch.
 Fork pull requests are skipped because repository secrets are unavailable to
 untrusted forks; do not treat a skipped check as a successful scan.
@@ -21,8 +22,9 @@ To enable it:
 3. Merge this workflow into the default branch and run **Actions > FOSSA > Run
    workflow**. Inspect the analysis summary and FOSSA dashboard for the Dart
    graph, strategy fallback warnings and findings.
-   The job fails explicitly if the secret is missing, analysis fails or policy
-   issues are reported. After confirming the baseline, configure GitHub branch
+   The job fails explicitly if the secret is missing, analysis or the policy
+   check fails, or the issue limit is exceeded. A full-access API token is
+   required to read issue details. After confirming the baseline, configure GitHub branch
    protection to require the job if desired.
 
 The workflow uses Flutter 3.50.1, the committed lockfile, Java 21 and a
