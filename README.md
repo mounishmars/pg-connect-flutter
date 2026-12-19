@@ -1,5 +1,41 @@
 # PG Connect Flutter starter
 
+## FOSSA dependency scanning
+
+The `FOSSA` GitHub Actions workflow analyzes the Flutter dependency graph, then
+fails the **FOSSA dependency policy** job if FOSSA reports policy or
+vulnerability issues. It runs on pushes to `main`, same-repository pull requests
+targeting `main`, and manual dispatch.
+Fork pull requests are skipped because repository secrets are unavailable to
+untrusted forks; do not treat a skipped check as a successful scan.
+Push scans run after GitHub receives the push; use a required pull-request check
+to block merges that fail the policy.
+
+To enable it:
+
+1. Create a FOSSA organization and API key with permission to analyze and test
+   projects. Configure the organization's licensing and security policies.
+2. In GitHub, add the key as the repository Actions secret `FOSSA_API_KEY`
+   (**Settings > Secrets and variables > Actions**). Never paste it into code,
+   issues, logs, or chat. Configure the backend repository separately.
+3. Merge this workflow into the default branch and run **Actions > FOSSA > Run
+   workflow**. Inspect the analysis summary and FOSSA dashboard for the Dart
+   graph, strategy fallback warnings and findings.
+   The job fails explicitly if the secret is missing, analysis fails or policy
+   issues are reported. After confirming the baseline, configure GitHub branch
+   protection to require the job if desired.
+
+The workflow uses Flutter 3.50.1, the committed lockfile, Java 21 and a
+version-pinned, SHA-256-verified FOSSA CLI. FOSSA receives dependency graphs
+and project/revision metadata; CLI telemetry, first-party license scans and
+organization-wide custom license searches are disabled. The workflow does not
+enable snippet scans, vendor discovery, or source-archive uploads. A local scan
+with Java 21 also discovered Android Gradle dependencies, but Android coverage
+on the GitHub runner and iOS native dependencies have not been verified.
+Inspect the scan summary before relying on native coverage. Unsupported
+ecosystems, unresolved projects and path dependencies may also be omitted.
+Local developer Firebase configuration and API keys must not be added to Git.
+
 ## Local development
 
 Run the backend with the `dev` profile and PostgreSQL first. For the backend
