@@ -14,9 +14,10 @@ void main() {
   testWidgets('routes preserve case-insensitive matching and login redirects', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     final router = createRouter(const AuthState());
-    for (final path in ['/LoGiN', '/CuStOmEr', '/OwNeR']) {
+    for (final path in ['/LoGiN', '/CuStOmEr']) {
       expect(router.configuration.findMatch(Uri.parse(path)).isError, isFalse);
     }
+    expect(router.configuration.findMatch(Uri.parse('/OwNeR')).isError, isTrue);
 
     await tester.pumpWidget(ProviderScope(child: MaterialApp.router(routerConfig: router)));
     await tester.pumpAndSettle();

@@ -13,6 +13,9 @@ import '../payments/rent_payment_screen.dart';
 import '../payments/razorpay_checkout_screen.dart';
 import '../owner/marketplace_tools.dart' show BookingEnquiriesScreen;
 import '../operations/operations_screens.dart';
+import '../electricity/electricity_screens.dart';
+import '../owner/owner_verification_screens.dart';
+import '../owner/owner_mfa_gate.dart';
 
 class CustomerShell extends StatefulWidget {
   const CustomerShell({super.key});
@@ -155,7 +158,7 @@ class CustomerInvoices extends ConsumerWidget {
               if (item['paymentCheckoutId'] is String)
                 TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
                   builder: (_) => RazorpayCheckoutScreen(checkoutId: item['paymentCheckoutId'] as String))),
-                  child: const Text('Rent payment and refund status')),
+                  child: const Text('Payment and refund status')),
             ]),
           ),
         ])));
@@ -184,10 +187,10 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       const SizedBox(height: 20),
       for (final entry in <(String, IconData, Widget)>[
         ('Notifications', Icons.notifications_none, const InboxScreen()),
+        ('Electricity bills', Icons.bolt_outlined, const ElectricityHome()),
         ('Payments and receipts', Icons.receipt_long_outlined, const ReceiptsScreen()),
         ('Help and support', Icons.support_agent, const SupportScreen()),
         ('Account deletion', Icons.person_remove_outlined, const AccountDeletionScreen()),
-        if (auth.isAdmin) ('Admin workspace', Icons.admin_panel_settings_outlined, const AdminScreen()),
       ]) ListTile(leading: Icon(entry.$2, color: AppTheme.forest), title: Text(entry.$1),
         trailing: const Icon(Icons.chevron_right), onTap: () => openOperations(context, entry.$3)),
       const SizedBox(height: 20),
@@ -203,26 +206,26 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           ])),
         ]),
         const SizedBox(height: 16),
-        if (auth.ownerApplicationStatus != null) ...[
-          Text('Owner application: ${auth.ownerApplicationStatus}'),
+        if (ownerApp && auth.ownerVerificationStatus != null &&
+            (auth.canApplyForOwner || auth.ownerApplicationStatus != null || auth.ownerId != null)) ...[
+          Text('Owner verification: ${auth.ownerVerificationStatus}'),
+          if (auth.ownerId != null && auth.ownerVerificationStatus != 'APPROVED')
+            const Text('Verify your documents before creating a new property.'),
           const SizedBox(height: 12),
         ],
         Wrap(spacing: 8, runSpacing: 8, children: [
-          if (auth.ownerId == null && auth.ownerApplicationStatus != 'PENDING')
-            OutlinedButton(onPressed: busy ? null : () => run(() async {
-              await ref.read(apiClientProvider).dio.post<Json>('/owner-applications', data: {'displayName': auth.displayName});
-              await controller.refreshProfile();
-            }), child: const Text('Apply for owner access')),
+          if (ownerApp && auth.ownerId != null && auth.ownerVerificationStatus != 'APPROVED' && auth.ownerVerificationStatus != 'PENDING')
+            OutlinedButton(onPressed: busy ? null : () async {
+              await Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => OwnerVerificationForm(displayName: auth.displayName)));
+            }, child: Text(auth.ownerId == null ? 'Apply for owner access' : 'Verify owner documents')),
           OutlinedButton(onPressed: busy ? null : () => run(controller.refreshProfile), child: const Text('Refresh account status')),
+          if (ownerApp && firebaseAuthEnabled && auth.ownerId != null)
+            OutlinedButton(onPressed: busy ? null : () => ref.read(ownerMfaGenerationProvider.notifier).state++,
+              child: const Text('Recheck authenticator')),
           OutlinedButton(onPressed: busy ? null : () => run(controller.signOut),
             child: const Text(firebaseAuthEnabled ? 'Sign out on all devices' : 'Sign out')),
         ]),
-        if (auth.ownerId != null) ...[
-          const SizedBox(height: 16),
-          FilledButton.icon(onPressed: busy ? null : () => controller.switchRole(auth.role == UserRole.owner ? UserRole.customer : UserRole.owner),
-            label: Text(auth.role == UserRole.owner ? 'Switch to customer' : 'Switch to owner'),
-            icon: const Icon(Icons.arrow_forward, size: 17), iconAlignment: IconAlignment.end),
-        ],
       ])),
     ]));
   }

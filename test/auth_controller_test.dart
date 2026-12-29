@@ -6,7 +6,7 @@ import 'package:pg_connect/core/auth/auth_controller.dart';
 import 'package:pg_connect/core/auth/token_storage.dart';
 
 void main() {
-  test('development login stores bearer token and obtains owner role from server', () async {
+  test('customer login retains owner identity without switching workspaces', () async {
     FlutterSecureStorage.setMockInitialValues({});
     final storage = TokenStorage();
     final api = ApiClient(storage);
@@ -31,7 +31,8 @@ void main() {
     expect(await auth.requestOtp('+919876543210'), '123456');
     await auth.verifyOtp('+919876543210', '123456', 'User');
     expect(auth.state.isAuthenticated, isTrue);
-    expect(auth.state.role, UserRole.owner);
+    expect(auth.state.role, UserRole.customer);
+    expect(auth.state.ownerId, 'owner-id');
     expect(await storage.readAccessToken(), 'test-token');
     await auth.signOut();
     expect(await storage.readAccessToken(), isNull);

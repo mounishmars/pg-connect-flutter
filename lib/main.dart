@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'app/pg_connect_app.dart';
+import 'app/admin_app.dart';
 import 'core/api/api_client.dart';
 import 'core/notifications/push_notifications.dart';
 
@@ -38,5 +39,5 @@ Future<void> main() async {
       return;
     }
   }
-  runApp(const ProviderScope(child: PgConnectApp()));
+  runApp(const ProviderScope(child: adminApp ? AdminApp() : PgConnectApp()));
 }

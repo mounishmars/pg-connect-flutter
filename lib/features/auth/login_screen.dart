@@ -188,7 +188,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             const SizedBox(height: 8),
           ],
           EditorialHeading(
-            !showPhone ? 'Welcome to PG Connect' : enteringCode ? 'Enter the verification code' : 'Phone sign-in',
+            !showPhone ? (ownerApp ? 'Welcome to PG Connect Owner' : 'Welcome to PG Connect') : enteringCode ? 'Enter the verification code' : 'Phone sign-in',
             subtitle: !showPhone ? null : enteringCode
               ? (firebaseAuthEnabled ? 'Code sent to $requestedPhone.' : 'No SMS was sent. Use the development code below.')
               : 'Enter your phone number with country code.',

@@ -96,11 +96,36 @@ five minutes. This login is available only in Flutter debug builds with the
 explicit `DEVELOPMENT_OTP` flag and must never be enabled on an exposed server.
 The session is stored in secure storage and `/me` determines owner access.
 
+## Monthly electricity bills
+
+Open **Account/Profile > Electricity bills**. An owner can select a property
+and room, enter a monthly total or meter readings and a per-unit rate, and
+select every actual resident with their inclusive occupancy dates. Review the
+daily-prorated suggestions, adjust individual shares if needed, confirm the
+roster, and publish. Vacant-day costs are distributed among the listed
+residents. The server requires shares to equal the room total.
+
+Owners can invite existing app users as property-specific electricity
+co-workers; invitees accept from the same screen. Access can be revoked by the
+owner and does not grant other owner permissions. Unlinked walk-in residents
+block publication; this app does not yet provide an account-linking workflow
+for them. Actual occupancy dates must be entered for each bill because
+historical check-in and checkout dates are not reliably recorded.
+
+Residents can view their room bill and their share from **Electricity bills**
+and pay a positive share from **Invoices**, using the existing test-only
+checkout. A zero share has no payable invoice. Publishing and corrections
+create inbox notifications, with unpaid reminders three days before and on
+the due date. Push requires the existing opt-in and Firebase configuration.
+Corrections are blocked after a payment or any payment session has been
+created, including a cancelled session, to avoid changing an amount that a
+gateway might still collect.
+
 ## Operations and admin
 
 The bell opens a persistent inbox; the Profile page provides **Notifications**,
-**Payments and receipts**, **Help and support**, **Account deletion** and, only
-for server-approved administrators, **Admin workspace**. Both residents and
+**Payments and receipts**, **Help and support**, and **Account deletion**.
+The admin workspace is available only in the separate admin app. Both residents and
 owners use the same support/inbox/account controls. Inbox badges refresh every
 30 seconds and on push messages; paginated lists have refresh/load-more controls.
 
@@ -118,9 +143,65 @@ anonymized only after approval; required financial/booking records are retained.
 The app does not automatically cancel stays or forfeit refundable money.
 
 Admin access comes from `/me.isAdmin` and is checked again by every backend
-admin API. The area includes owner approvals, support/deletion queues, linked
+admin API. With Firebase authentication enabled, Admin workspace also requires
+an authenticator code. A trusted operator provides the one-time setup code;
+add the displayed secret to an authenticator app and confirm its six-digit code.
+The admin session is held in secure storage for up to eight hours. If it expires
+while the workspace is open, return to the main screen and tap **Recheck**.
+If the authenticator is lost, contact the trusted operator for identity-checked
+recovery. Never share setup codes or authenticator secrets in chat. Local
+development OTP behavior remains unchanged. The area includes owner approvals, support/deletion queues, linked
 read-only financial/booking records and audit history. Weekly payouts still
 show `TEST_SIMULATED`; this release does not enable live money transfers.
+
+### Separate Android admin app
+
+Build the admin app with `--dart-define=ADMIN_APP=true`; it has application ID
+`com.example.pg_connect.admin` and can be installed alongside the customer app.
+It uses the same server-side admin role and, in Firebase mode, TOTP verification.
+It does not register new customer accounts. Its **Owner authenticator recovery**
+screen allows an administrator to reset an owner's authenticator after
+independently verifying their identity. Reset actions are audited.
+
+For Firebase phone sign-in, register `com.example.pg_connect.admin` as a
+separate Android app in the intended Firebase project, add the appropriate
+signing SHA-1/SHA-256 fingerprints, and supply **that app's** Firebase Android
+app ID and client API key in a private local dart-defines file. The admin build
+initializes Firebase from these explicit options and does not apply the customer
+Google services configuration. Background push is not supported in this build.
+For example:
+
+```bash
+flutter build apk --debug --dart-define=ADMIN_APP=true \
+  --dart-define-from-file=/path/outside/repository/admin-firebase-test.json
+```
+
+Use the test project and fictional phone numbers only for local testing.
+Firebase admin sign-in and TOTP enrollment on this separate package still
+require end-to-end verification. The local-only document storage limitation
+described below also applies; this is not a production deployment.
+The example package IDs and existing debug signing configuration must be
+replaced before any production release.
+
+### Separate Android owner app
+
+Build with `--dart-define=OWNER_APP=true`; its application ID is
+`com.example.pg_connect.owner`, distinct from the customer and admin apps.
+Register that package and its signing fingerprints in the same Firebase project
+and supply its own Firebase Android configuration in a private dart-defines
+file. For example:
+
+```bash
+flutter build apk --debug --dart-define=OWNER_APP=true \
+  --dart-define-from-file=/path/outside/repository/owner-firebase-test.json
+```
+
+Owners sign in by phone and submit documents for admin review. After approval,
+Firebase owners enroll an authenticator; the owner session lasts eight hours.
+Contact an administrator for identity-verified authenticator recovery. Existing
+owners retain their features, subject to MFA. The owner app, Firebase sign-in,
+and document review require end-to-end testing before use; they are not
+production-ready.
 
 ### Device notifications
 
@@ -316,9 +397,23 @@ Search updates after typing; use **Apply filters** in the filter sheet or the
 quick filters to refine results. Saved properties are account-specific and can also be saved or
 removed using the heart on a listing. Customer and owner navigation include
 dedicated saved-stays and invoice tabs respectively.
-The account screen allows owner applications and role switching for approved
-owners. An administrator approves owner applications in the protected mobile
-workspace; the backend still enforces access. See the backend README.
+The separate owner app handles applications and owner operations; the customer
+app no longer switches to the owner workspace. Applications require one business registration document and one
+property-authority document (JPEG, PNG or PDF, up to 5 MB each). An administrator
+reviews them in the protected mobile workspace. Existing owners can continue
+using existing properties, but cannot create new ones until verified. Rejected
+applications can be resubmitted after 24 hours.
+
+**Development only:** document storage is enabled in the `dev` profile or the
+explicitly configured localhost-only Firebase test mode described in the
+backend README. Use fictional documents, never real business or identity documents.
+The local backend encrypts document contents and requires a running ClamAV
+scanner; an unavailable scanner blocks submission. Administrators must open
+legacy unscanned documents before approving an application. The storage and
+scanner setup are not production-ready. Documents are retained across rejection
+and resubmission; approved account deletion removes their database rows, but
+backups may retain copies. No timed deletion is configured; legal review is
+still required. See the backend README before deployment.
 
 ## Still to build
 

@@ -7,13 +7,14 @@ import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/design_widgets.dart';
 import 'owner_inventory_screen.dart';
 import 'marketplace_tools.dart' show OwnerRefundScreen;
+import '../electricity/electricity_screens.dart';
 
 class OwnerInvoices extends ConsumerWidget {
   const OwnerInvoices({super.key, this.embedded = false});
   final bool embedded;
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: embedded ? const BrandHeader(owner: true) : AppBar(title: const Text('Rent invoices')),
+    appBar: embedded ? const BrandHeader(owner: true) : AppBar(title: const Text('Invoices')),
     body: AsyncView<List<Json>>(value: ref.watch(ownerInvoicesProvider),
       retry: () => ref.invalidate(ownerInvoicesProvider),
       builder: (items) => ListView(padding: const EdgeInsets.all(16), children: [
@@ -24,6 +25,10 @@ class OwnerInvoices extends ConsumerWidget {
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(
               builder: (_) => const CreateInvoice())),
             icon: const Icon(Icons.add, size: 18), label: const Text('Create invoice'))),
+          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const ElectricityHome())),
+            icon: const Icon(Icons.bolt_outlined), label: const Text('Manage electricity bills'))),
           const SizedBox(height: 24),
           if (items.isEmpty)
             const EmptyPanel(icon: Icons.receipt_long_outlined, title: 'No invoices yet',
@@ -34,7 +39,7 @@ class OwnerInvoices extends ConsumerWidget {
               if (item['paymentCheckoutId'] is String)
                 TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
                   builder: (_) => OwnerRefundScreen(checkoutId: item['paymentCheckoutId'] as String))),
-                  child: const Text('Rent payment and refund')),
+                  child: const Text('Payment and refund')),
             ])),
         ])));
 }

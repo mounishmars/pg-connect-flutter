@@ -194,6 +194,11 @@ class InvoiceCard extends StatelessWidget {
           Text(invoice['invoiceNumber'] as String,
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
           const SizedBox(height: 4),
+          if (invoice['invoiceType'] == 'ELECTRICITY') ...[
+            Text('Electricity · ${invoice['propertyName']} · Room ${invoice['roomName']}'),
+            Text('Billing month: ${invoice['billingMonth']}'),
+            const SizedBox(height: 4),
+          ],
           Text('Due ${invoice['dueDate']}',
             style: const TextStyle(color: AppTheme.muted, fontSize: 14)),
         ])),
@@ -203,7 +208,8 @@ class InvoiceCard extends StatelessWidget {
       const SizedBox(height: 12),
       Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 12, runSpacing: 8, children: [
-          Text('₹${invoice['status'] == 'PAID' ? invoice['totalAmount'] : invoice['balance']}',
+          Text(invoice['status'] == 'VOID' ? 'Cancelled · No payment due' :
+            '₹${invoice['status'] == 'PAID' ? invoice['totalAmount'] : invoice['balance']}',
             style: const TextStyle(color: AppTheme.forest, fontSize: 20, fontWeight: FontWeight.w700)),
           if (onCheckout != null)
             OutlinedButton.icon(onPressed: onCheckout, label: const Text('Test checkout'),

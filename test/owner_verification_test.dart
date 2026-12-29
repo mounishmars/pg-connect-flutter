@@ -1,0 +1,226 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pg_connect/core/api/api_client.dart';
+import 'package:pg_connect/core/auth/token_storage.dart';
+import 'package:pg_connect/features/owner/owner_verification_screens.dart';
+import 'package:pg_connect/features/operations/operations_screens.dart';
+
+class TestPicker extends FilePicker {
+  int picks = 0;
+  @override
+  Future<FilePickerResult?> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    bool allowCompression = false,
+    int compressionQuality = 0,
+    bool allowMultiple = false,
+    bool withData = false,
+    bool withReadStream = false,
+    bool lockParentWindow = false,
+    bool readSequential = false,
+  }) async {
+    picks++;
+    return FilePickerResult([
+      PlatformFile(
+        name: 'test$picks.png',
+        size: 3,
+        bytes: Uint8List.fromList([1, 2, 3]),
+      ),
+    ]);
+  }
+}
+
+void main() {
+  testWidgets('application requires both documents and sends selected files', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(600, 1100));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    FlutterSecureStorage.setMockInitialValues({
+      'pg_connect_access_token': 'token',
+    });
+    final api = ApiClient(TokenStorage());
+    FormData? submitted;
+    api.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          if (request.path == '/owner-applications') {
+            submitted = request.data as FormData;
+            handler.resolve(
+              Response(
+                requestOptions: request,
+                statusCode: 200,
+                data: {'id': 'app'},
+              ),
+            );
+          } else if (request.path == '/me') {
+            handler.resolve(
+              Response(
+                requestOptions: request,
+                statusCode: 200,
+                data: {
+                  'id': 'user',
+                  'fullName': 'Owner',
+                  'ownerVerificationStatus': 'PENDING',
+                },
+              ),
+            );
+          } else {
+            handler.reject(DioException(requestOptions: request));
+          }
+        },
+      ),
+    );
+    final picker = TestPicker();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+          ownerDocumentPickerProvider.overrideWithValue(picker),
+        ],
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        const OwnerVerificationForm(displayName: 'Owner'),
+                  ),
+                ),
+                child: const Text('Open verification'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open verification'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'PG name'),
+      'Test PG',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'PG address'),
+      'Test Road',
+    );
+    await tester.ensureVisible(find.text('Submit for review'));
+    await tester.tap(find.text('Submit for review'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose both required documents.'), findsOneWidget);
+    expect(submitted, isNull);
+    await tester.ensureVisible(find.text('Choose business document'));
+    await tester.tap(find.text('Choose business document'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Choose authority document'));
+    await tester.tap(find.text('Choose authority document'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Submit for review'));
+    await tester.tap(find.text('Submit for review'));
+    await tester.pumpAndSettle();
+    expect(submitted?.files.map((entry) => entry.key).toList(), [
+      'businessDocument',
+      'authorityDocument',
+    ]);
+    expect(
+      submitted?.fields
+          .firstWhere((entry) => entry.key == 'propertyName')
+          .value,
+      'Test PG',
+    );
+    expect(find.text('Open verification'), findsOneWidget);
+  });
+
+  testWidgets('admin sees property and documents before approving', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({
+      'pg_connect_access_token': 'token',
+    });
+    final api = ApiClient(TokenStorage());
+    String? approval;
+    api.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          if (request.path.endsWith('/documents')) {
+            handler.resolve(
+              Response(
+                requestOptions: request,
+                statusCode: 200,
+                data: [
+                  {
+                    'id': 'doc1',
+                    'category': 'BUSINESS',
+                    'documentType': 'UDYAM',
+                    'contentType': 'image/png',
+                  },
+                  {
+                    'id': 'doc2',
+                    'category': 'AUTHORITY',
+                    'documentType': 'LEASE',
+                    'contentType': 'application/pdf',
+                  },
+                ],
+              ),
+            );
+          } else if (request.path.endsWith('/approve')) {
+            approval = request.path;
+            handler.resolve(Response(requestOptions: request, statusCode: 200));
+          } else {
+            handler.reject(DioException(requestOptions: request));
+          }
+        },
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [apiClientProvider.overrideWithValue(api)],
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const OwnerApplicationReviewScreen(
+                      item: {
+                        'id': 'app',
+                        'displayName': 'Owner',
+                        'fullName': 'Person',
+                        'phone': '123',
+                        'propertyName': 'Test PG',
+                        'propertyAddress': 'Test Road',
+                      },
+                    ),
+                  ),
+                ),
+                child: const Text('Open review'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open review'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Test PG'), findsOneWidget);
+    expect(find.text('BUSINESS - UDYAM'), findsOneWidget);
+    expect(find.text('AUTHORITY - LEASE'), findsOneWidget);
+    await tester.tap(find.text('Approve owner'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(approval, '/admin/owner-applications/app/approve');
+  });
+}
