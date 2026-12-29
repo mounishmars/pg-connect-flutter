@@ -10,8 +10,11 @@ import '../../core/api/api_client.dart';
 import '../../core/api/data_providers.dart' show Json;
 import '../../core/auth/auth_controller.dart';
 
-final ownerDocumentPickerProvider = Provider<FilePicker>(
-  (ref) => FilePicker.platform,
+final ownerDocumentPickerProvider = Provider<Future<PlatformFile?> Function()>(
+  (ref) => () => FilePicker.pickFile(
+    type: FileType.custom,
+    allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+  ),
 );
 
 class OwnerVerificationForm extends ConsumerStatefulWidget {
@@ -29,8 +32,8 @@ class _OwnerVerificationFormState extends ConsumerState<OwnerVerificationForm> {
   final address = TextEditingController();
   String businessType = 'TRADE_LICENCE';
   String authorityType = 'TITLE';
-  PlatformFile? business;
-  PlatformFile? authority;
+  ({String name, Uint8List bytes})? business;
+  ({String name, Uint8List bytes})? authority;
   bool busy = false;
 
   @override
@@ -42,23 +45,28 @@ class _OwnerVerificationFormState extends ConsumerState<OwnerVerificationForm> {
 
   Future<void> choose(bool isBusiness) async {
     try {
-      final result = await ref
-          .read(ownerDocumentPickerProvider)
-          .pickFiles(
-            type: FileType.custom,
-            allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
-            withData: true,
-          );
-      if (result == null || !mounted) return;
-      final file = result.files.single;
-      if (file.bytes == null || file.size == 0 || file.size > 5 * 1024 * 1024) {
+      final file = await ref.read(ownerDocumentPickerProvider)();
+      if (file == null || !mounted) return;
+      const maxBytes = 5 * 1024 * 1024;
+      final size = await file.length();
+      if (size != null && (size == 0 || size > maxBytes)) {
         throw const FormatException('Choose a file up to 5 MB.');
       }
+      final buffer = BytesBuilder(copy: false);
+      await for (final chunk in file.readAsByteStream()) {
+        if (buffer.length + chunk.length > maxBytes) {
+          throw const FormatException('Choose a file up to 5 MB.');
+        }
+        buffer.add(chunk);
+      }
+      if (buffer.isEmpty) throw const FormatException('Choose a file up to 5 MB.');
+      if (!mounted) return;
+      final selected = (name: file.name, bytes: buffer.takeBytes());
       setState(() {
         if (isBusiness) {
-          business = file;
+          business = selected;
         } else {
-          authority = file;
+          authority = selected;
         }
       });
     } catch (error) {
@@ -71,7 +79,7 @@ class _OwnerVerificationFormState extends ConsumerState<OwnerVerificationForm> {
 
   Future<void> submit() async {
     if (!formKey.currentState!.validate()) return;
-    if (business?.bytes == null || authority?.bytes == null) {
+    if (business == null || authority == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Choose both required documents.')),
       );
@@ -86,11 +94,11 @@ class _OwnerVerificationFormState extends ConsumerState<OwnerVerificationForm> {
         'businessType': businessType,
         'authorityType': authorityType,
         'businessDocument': MultipartFile.fromBytes(
-          business!.bytes!,
+          business!.bytes,
           filename: business!.name,
         ),
         'authorityDocument': MultipartFile.fromBytes(
-          authority!.bytes!,
+          authority!.bytes,
           filename: authority!.name,
         ),
       });

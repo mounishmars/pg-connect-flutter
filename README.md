@@ -52,6 +52,11 @@ and the Kotlin runtime. The Compose BOM update does not change the resolved
 release runtime library versions. Recheck these constraints when upgrading their
 owning plugins, and run instrumented tests on a device after changing build tools.
 
+Android builds require SDK Platform 37.1. Secure storage remains on the 10.x
+migration release: upgrading directly from 9.x to 11.x can lose older Android
+storage data. Test upgrades of existing installations before any later major
+upgrade. The owner document picker enforces the 5 MB limit while reading.
+
 The Kotlin plugin separately pins an older compiler for its ABI compatibility
 classpath. It can appear in FOSSA even though the app uses Kotlin 2.5.0; do not
 override this compatibility classpath without a supported upstream update.

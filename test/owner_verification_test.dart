@@ -5,41 +5,60 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:material_ui/material_ui.dart';
 import 'package:pg_connect/core/api/api_client.dart';
 import 'package:pg_connect/core/auth/token_storage.dart';
 import 'package:pg_connect/features/owner/owner_verification_screens.dart';
 import 'package:pg_connect/features/operations/operations_screens.dart';
 
-class TestPicker extends FilePicker {
-  int picks = 0;
+final class TestFile extends PlatformFile {
+  TestFile(this.name, this.contents, {this.knownLength = true});
   @override
-  Future<FilePickerResult?> pickFiles({
-    String? dialogTitle,
-    String? initialDirectory,
-    FileType type = FileType.any,
-    List<String>? allowedExtensions,
-    Function(FilePickerStatus)? onFileLoading,
-    bool allowCompression = false,
-    int compressionQuality = 0,
-    bool allowMultiple = false,
-    bool withData = false,
-    bool withReadStream = false,
-    bool lockParentWindow = false,
-    bool readSequential = false,
-  }) async {
+  final String name;
+  final Uint8List contents;
+  final bool knownLength;
+  @override
+  Uri get uri => Uri.parse('file:///test/$name');
+  @override
+  XFile get xFile => XFile.fromData(contents, name: name);
+  @override
+  int? lengthSync() => knownLength ? contents.length : null;
+  @override
+  Future<int?> length() async => lengthSync();
+  @override
+  Future<Uint8List> readAsBytes() async => contents;
+  @override
+  Stream<Uint8List> readAsByteStream() => Stream.value(contents);
+}
+
+class TestPicker {
+  int picks = 0;
+  Future<PlatformFile?> pickFile() async {
     picks++;
-    return FilePickerResult([
-      PlatformFile(
-        name: 'test$picks.png',
-        size: 3,
-        bytes: Uint8List.fromList([1, 2, 3]),
-      ),
-    ]);
+    return TestFile('test$picks.png', Uint8List.fromList([1, 2, 3]));
   }
 }
 
 void main() {
+  testWidgets('rejects an oversized document when its size is unknown', (tester) async {
+    final file = TestFile('large.png', Uint8List(5 * 1024 * 1024 + 1), knownLength: false);
+    var called = false;
+    await tester.pumpWidget(ProviderScope(overrides: [
+      ownerDocumentPickerProvider.overrideWithValue(() async { called = true; return file; }),
+    ], child: const MaterialApp(home: OwnerVerificationForm(displayName: 'Owner'))));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Choose business document'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose business document'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(called, isTrue);
+    expect(find.text('Choose a file up to 5 MB.'), findsOneWidget);
+    expect(find.text('Choose business document'), findsOneWidget);
+  });
+
   testWidgets('application requires both documents and sends selected files', (
     tester,
   ) async {
@@ -85,7 +104,7 @@ void main() {
       ProviderScope(
         overrides: [
           apiClientProvider.overrideWithValue(api),
-          ownerDocumentPickerProvider.overrideWithValue(picker),
+          ownerDocumentPickerProvider.overrideWithValue(picker.pickFile),
         ],
         child: MaterialApp(
           home: Builder(

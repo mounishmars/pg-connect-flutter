@@ -11,7 +11,7 @@ configurations.configureEach {
             force("com.google.android.gms:play-services-maps:19.2.0")
             force("org.jetbrains.kotlin:kotlin-stdlib:2.5.0")
             force("org.jetbrains.kotlin:kotlin-compiler-embeddable:2.5.0")
-            force("com.google.maps.android:android-maps-utils:4.5.2")
+            force("com.google.maps.android:android-maps-utils:8.1.0")
 
         }
     }
@@ -21,7 +21,7 @@ configurations.configureEach {
             resolutionStrategy.eachDependency {
                 if (requested.group == "org.apache.commons" &&
                     requested.name == "commons-lang3" && requested.version == "3.16.0") {
-                    useVersion("3.18.0")
+                    useVersion("3.22.0")
                     because("Fix the vulnerable version used by Android build tools")
                 }
                 if (requested.group == "org.apache.httpcomponents" &&
@@ -66,8 +66,11 @@ rootProject.layout.buildDirectory.value(newBuildDir)
 
 subprojects {
     plugins.withId("com.android.library") {
-         extensions.configure<com.android.build.gradle.LibraryExtension>("android") {
-            compileSdk = 37
+        extensions.configure<com.android.build.api.variant.LibraryAndroidComponentsExtension>("androidComponents") {
+            finalizeDsl { android ->
+                android.compileSdk = 37
+                android.compileSdkMinor = 1
+            }
         }
         when (project.name) {
             "stripe_android" -> {

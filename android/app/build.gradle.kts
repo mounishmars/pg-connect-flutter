@@ -30,7 +30,8 @@ if (firebaseConfig.isFile && !adminApp && !ownerApp) {
 
 android {
     namespace = "com.example.pg_connect"
-    compileSdk = 36
+    compileSdk = 37
+    compileSdkMinor = 1
     ndkVersion = flutter.ndkVersion
     buildFeatures {
         resValues = true
