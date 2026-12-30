@@ -242,4 +242,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(approval, '/admin/owner-applications/app/approve');
   });
+
+  testWidgets('document list retries and shows document access failures', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final api = ApiClient(TokenStorage());
+    var listRequests = 0;
+    api.dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      if (request.path.endsWith('/documents') && ++listRequests == 2) {
+        handler.resolve(Response(requestOptions: request, statusCode: 200, data: [
+          {'id': 'doc', 'category': 'BUSINESS', 'documentType': 'UDYAM',
+            'contentType': 'image/png', 'scanStatus': 'UNSCANNED'},
+        ]));
+      } else {
+        handler.reject(DioException(requestOptions: request,
+          response: Response(requestOptions: request, statusCode: 403),
+          type: DioExceptionType.badResponse));
+      }
+    }));
+    await tester.pumpWidget(ProviderScope(overrides: [apiClientProvider.overrideWithValue(api)],
+      child: const MaterialApp(home: Scaffold(body: OwnerVerificationDocuments(applicationId: 'app')))));
+    await tester.pumpAndSettle();
+    expect(find.text('You do not have permission for this action.'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open each unscanned document to scan it before approval.'), findsOneWidget);
+    expect(find.text('Needs malware scan'), findsOneWidget);
+    await tester.tap(find.text('BUSINESS - UDYAM'));
+    await tester.pumpAndSettle();
+    expect(find.text('Verification document'), findsOneWidget);
+    expect(find.text('You do not have permission for this action.'), findsOneWidget);
+    expect(listRequests, 2);
+  });
+
+  testWidgets('document list reports when no documents are available', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final api = ApiClient(TokenStorage());
+    api.dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      handler.resolve(Response(requestOptions: request, statusCode: 200, data: <dynamic>[]));
+    }));
+    await tester.pumpWidget(ProviderScope(overrides: [apiClientProvider.overrideWithValue(api)],
+      child: const MaterialApp(home: Scaffold(body: OwnerVerificationDocuments(applicationId: 'app')))));
+    await tester.pumpAndSettle();
+    expect(find.text('No documents available.'), findsOneWidget);
+  });
 }

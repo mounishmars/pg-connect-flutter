@@ -265,7 +265,7 @@ class _OwnerVerificationDocumentsState
           children: [
             Text(apiError(snapshot.error!)),
             TextButton(
-              onPressed: () => setState(() => future = load()),
+              onPressed: () => setState(() { future = load(); }),
               child: const Text('Retry'),
             ),
           ],

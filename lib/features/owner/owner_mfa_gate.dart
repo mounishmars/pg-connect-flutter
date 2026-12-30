@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/api/api_client.dart';
 import '../../core/auth/auth_controller.dart';
-import '../../core/auth/token_storage.dart';
+import '../../core/auth/mfa_session.dart';
 import 'owner_shell.dart';
 
 final ownerMfaGenerationProvider = StateProvider<int>((ref) => 0);
@@ -70,13 +70,8 @@ class _OwnerMfaGateState extends ConsumerState<OwnerMfaGate> {
     }
     setState(() { busy=true; error=null; });
     try {
-      final path=stage==_Stage.pending ? '/owner-mfa/enrollment/confirm' : '/owner-mfa/verify';
-      final response=await ref.read(apiClientProvider).dio.post<Map<String,dynamic>>(path,data: {'code': code});
-      final token=response.data?['ownerSession'];
-      if (token is! String || !RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(token)) {
-        throw const FormatException('Invalid owner session.');
-      }
-      await TokenStorage().saveOwnerSession(token);
+      await verifyMfaSession(ref.read(apiClientProvider).dio,
+        account: MfaAccount.owner, enrollment: stage==_Stage.pending, code: code);
       otp.clear();
       if (mounted) setState(() { secret=null; stage=_Stage.ready; });
     } catch (e) {

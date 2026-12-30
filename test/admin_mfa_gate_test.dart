@@ -55,4 +55,31 @@ void main() {
     expect(find.text('Setup code'), findsNothing);
     expect(find.textContaining('reset your setup'), findsOneWidget);
   });
+
+  testWidgets('existing admin verification uses the admin session', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({
+      'pg_connect_access_token': 'token',
+      'pg_connect_owner_session': 'owner',
+    });
+    final api = ApiClient(TokenStorage());
+    final paths = <String>[];
+    api.dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      paths.add(request.path);
+      final data = switch (request.path) {
+        '/admin-mfa/status' => {'verified': false, 'enrolled': true, 'pending': false},
+        '/admin-mfa/verify' => {'adminSession': 'z' * 43},
+        _ => <String, dynamic>{},
+      };
+      handler.resolve(Response(requestOptions: request, statusCode: 200, data: data));
+    }));
+    await tester.pumpWidget(ProviderScope(overrides: [apiClientProvider.overrideWithValue(api)],
+      child: const MaterialApp(home: AdminMfaGate())));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '123456');
+    await tester.tap(find.text('Verify'));
+    await tester.pumpAndSettle();
+    expect(paths, contains('/admin-mfa/verify'));
+    expect(await TokenStorage().readAdminSession(), 'z' * 43);
+    expect(await TokenStorage().readOwnerSession(), 'owner');
+  });
 }

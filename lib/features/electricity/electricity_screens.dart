@@ -114,16 +114,15 @@ class _ElectricityPropertyScreenState extends ConsumerState<ElectricityPropertyS
   String get propertyId => widget.property['id'] as String;
 
   Future<void> invite() async {
-    final controller = TextEditingController();
+    var input = '';
     final phone = await showDialog<String>(context: context, builder: (dialog) => AlertDialog(
       title: const Text('Invite co-worker'),
-      content: TextField(controller: controller, keyboardType: TextInputType.phone,
+      content: TextField(onChanged: (value) => input = value, keyboardType: TextInputType.phone,
         decoration: const InputDecoration(labelText: 'Existing user phone, including country code', hintText: '+919876543210')),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(dialog, controller.text.trim()), child: const Text('Invite')),
+        FilledButton(onPressed: () => Navigator.pop(dialog, input.trim()), child: const Text('Invite')),
       ]));
-    controller.dispose();
     if (phone == null || !mounted) return;
     await change(() => ref.read(apiClientProvider).dio.post<void>(
       '/electricity/properties/$propertyId/invitations', data: {'phone': phone}));

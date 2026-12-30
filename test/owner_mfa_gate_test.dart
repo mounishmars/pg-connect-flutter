@@ -48,4 +48,34 @@ void main() {
     expect(find.text('Authenticator code'), findsOneWidget);
     expect(find.textContaining('contact an administrator'), findsOneWidget);
   });
+
+  testWidgets('existing owner rejects an invalid session and can retry', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({
+      'pg_connect_access_token': 'token',
+      'pg_connect_admin_session': 'admin',
+    });
+    final api = ApiClient(TokenStorage());
+    var attempts = 0;
+    api.dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      final data = switch (request.path) {
+        '/owner-mfa/status' => {'verified': false, 'enrolled': true, 'pending': false},
+        '/owner-mfa/verify' => {'ownerSession': ++attempts == 1 ? 'invalid' : 'y' * 43},
+        _ => <String, dynamic>{},
+      };
+      handler.resolve(Response(requestOptions: request, statusCode: 200, data: data));
+    }));
+    await tester.pumpWidget(ProviderScope(overrides: [apiClientProvider.overrideWithValue(api)],
+      child: const MaterialApp(home: OwnerMfaGate())));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '123456');
+    await tester.tap(find.text('Verify'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invalid owner session.'), findsOneWidget);
+    expect(await TokenStorage().readOwnerSession(), isNull);
+    await tester.tap(find.text('Verify'));
+    await tester.pumpAndSettle();
+    expect(await TokenStorage().readOwnerSession(), 'y' * 43);
+    expect(await TokenStorage().readAdminSession(), 'admin');
+    expect(attempts, 2);
+  });
 }

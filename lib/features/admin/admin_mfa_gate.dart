@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/api/api_client.dart';
-import '../../core/auth/token_storage.dart';
+import '../../core/auth/mfa_session.dart';
 import '../operations/operations_screens.dart';
 
 enum _Stage { loading, setup, pending, verify, ready, error }
@@ -84,13 +84,8 @@ class _AdminMfaGateState extends ConsumerState<AdminMfaGate> {
     }
     setState(() { busy = true; error = null; });
     try {
-      final path = stage == _Stage.pending ? '/admin-mfa/enrollment/confirm' : '/admin-mfa/verify';
-      final response = await ref.read(apiClientProvider).dio.post<Map<String, dynamic>>(path, data: {'code': code});
-      final token = response.data?['adminSession'];
-      if (token is! String || !RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(token)) {
-        throw const FormatException('Invalid administrator session.');
-      }
-      await TokenStorage().saveAdminSession(token);
+      await verifyMfaSession(ref.read(apiClientProvider).dio,
+        account: MfaAccount.admin, enrollment: stage == _Stage.pending, code: code);
       otp.clear();
       if (mounted) setState(() { secret = null; stage = _Stage.ready; });
     } catch (e) {
