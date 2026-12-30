@@ -135,7 +135,8 @@ class _RazorpayCheckoutScreenState extends ConsumerState<RazorpayCheckoutScreen>
       await ref.read(razorpayLauncherProvider)({
         'key': key, 'order_id': order, 'amount': ((current['amount'] as num) * 100).round(),
         'currency': 'INR', 'name': 'PG Connect (TEST)',
-        'description': current['bookingId'] == null ? 'Rent payment' : 'Booking advance',
+        'description': current['bookingId'] != null ? 'Booking advance' :
+          current['invoiceType'] == 'ELECTRICITY' ? 'Electricity bill' : 'Rent payment',
       });
     } catch (e) {
       failed = true;
@@ -150,12 +151,15 @@ class _RazorpayCheckoutScreenState extends ConsumerState<RazorpayCheckoutScreen>
     }
   }
   Future<void> cancel() async {
+    final booking = checkout?['bookingId'] != null;
     final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: const Text('Cancel checkout or booking?'),
-      content: const Text('The bed is released immediately. Any captured booking advance is refunded in full before owner-recorded check-in. Refund processing is not instant.'),
+      title: Text(booking ? 'Cancel checkout or booking?' : 'Cancel invoice checkout?'),
+      content: Text(booking
+        ? 'The bed is released immediately. Any captured booking advance is refunded in full before owner-recorded check-in. Refund processing is not instant.'
+        : 'This cancels the checkout, not the invoice. Check its status before trying again.'),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep booking')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Cancel and release')),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(booking ? 'Keep booking' : 'Keep checkout')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(booking ? 'Cancel and release' : 'Cancel checkout')),
       ]));
     if (confirmed != true || !mounted) return;
     setState(() { busy = true; error = null; });
@@ -178,7 +182,7 @@ class _RazorpayCheckoutScreenState extends ConsumerState<RazorpayCheckoutScreen>
         (current?['bookingId'] == null || current?['bookingStatus'] == 'APPROVED');
     return Scaffold(appBar: AppBar(title: const Text('Test payment')), body: ListView(
       padding: const EdgeInsets.all(20), children: [
-        const EditorialHeading('Secure your stay', fontSize: 28),
+        EditorialHeading(current?['bookingId'] != null ? 'Secure your stay' : 'Invoice payment', fontSize: 28),
         const SizedBox(height: 16),
         const Text('RAZORPAY TEST MODE ONLY. No live payment or bank transfer.'),
         const SizedBox(height: 16),
@@ -191,9 +195,11 @@ class _RazorpayCheckoutScreenState extends ConsumerState<RazorpayCheckoutScreen>
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
           const SizedBox(height: 12),
           Text(confirmed ? 'Payment verified by server. ${current['bookingId'] == null ? 'Invoice paid.' : 'Bed confirmed; no owner approval needed.'}' :
-            expired || current['status'] == 'CANCELLED' ? 'Checkout ended. This bed is not reserved.' :
-            current['status'] == 'PAID' ? 'Payment captured, but the bed is not confirmed. See refund status below.' :
-            'Payment not yet verified. Do not assume the bed is booked.'),
+            current['bookingId'] == null
+              ? (current['status'] == 'CANCELLED' ? 'Checkout ended; the invoice remains unpaid.' : 'Payment not yet verified. Check the invoice status before retrying.')
+              : expired || current['status'] == 'CANCELLED' ? 'Checkout ended. This bed is not reserved.' :
+                current['status'] == 'PAID' ? 'Payment captured, but the bed is not confirmed. See refund status below.' :
+                'Payment not yet verified. Do not assume the bed is booked.'),
           if (current['expiresAt'] != null) Text('Hold ends: ${current['expiresAt']}'),
           const SizedBox(height: 12),
           if (canPay) FilledButton(onPressed: busy || opening ? null : pay,

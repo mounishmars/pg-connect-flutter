@@ -13,6 +13,8 @@ import '../../shared/widgets/design_widgets.dart';
 import '../customer/customer_shell.dart'
     show CustomerBookings, CustomerInvoices;
 import '../owner/owner_shell.dart' show OwnerBookings;
+import '../owner/owner_verification_screens.dart';
+import '../admin/owner_mfa_recovery_screen.dart';
 
 final operationsDataProvider =
     FutureProvider.autoDispose.family<Json, String>((ref, path) async {
@@ -770,6 +772,10 @@ class AdminScreen extends ConsumerWidget {
                         Text('${entry.key}: ${entry.value}')
                     ])),
                 const SizedBox(height: 20),
+                ListTile(
+                    title: const Text('Owner authenticator recovery'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => openOperations(context, const OwnerMfaRecoveryScreen())),
                 _adminLink(
                     context, 'Owner applications', '/admin/owner-applications'),
                 _adminLink(context, 'Support queue', '/admin/support/tickets'),
@@ -875,7 +881,10 @@ class _OwnerApplicationReviewScreenState
       appBar: AppBar(title: const Text('Owner application')),
       body: ListView(padding: const EdgeInsets.all(20), children: [
         EditorialHeading('${widget.item['displayName']}',
-            subtitle: '${widget.item['fullName']}\n${widget.item['phone']}'),
+            subtitle: '${widget.item['fullName']}\n${widget.item['phone']}\n'
+                '${widget.item['propertyName']}\n${widget.item['propertyAddress']}'),
+        const SizedBox(height: 20),
+        OwnerVerificationDocuments(applicationId: widget.item['id'] as String),
         const SizedBox(height: 20),
         FilledButton(
             onPressed: busy ? null : () => review('approve'),

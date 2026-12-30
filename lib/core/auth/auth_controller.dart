@@ -10,16 +10,19 @@ enum UserRole { customer, owner }
 class AuthState {
   const AuthState({this.loading = false, this.isAuthenticated = false,
     this.role = UserRole.customer, this.displayName = '', this.ownerId,
-    this.ownerApplicationStatus, this.error, this.userId, this.isAdmin = false});
+    this.ownerApplicationStatus, this.ownerVerificationStatus, this.error, this.userId, this.isAdmin = false,
+    this.canApplyForOwner = false});
   final bool loading;
   final bool isAuthenticated;
   final UserRole role;
   final String displayName;
   final String? ownerId;
   final String? ownerApplicationStatus;
+  final String? ownerVerificationStatus;
   final String? error;
   final String? userId;
   final bool isAdmin;
+  final bool canApplyForOwner;
 }
 
 final authControllerProvider = StateNotifierProvider<AuthController, AuthState>((ref) {
@@ -39,6 +42,8 @@ class AuthController extends StateNotifier<AuthState> {
           ? await FirebaseAuth.instance.authStateChanges().first != null
           : (kDebugMode && developmentOtp && (await _storage.readAccessToken())?.isNotEmpty == true);
       if (!hasSession) {
+        await _storage.clearAdminSession();
+        await _storage.clearOwnerSession();
         state = const AuthState();
         return;
       }
@@ -47,6 +52,8 @@ class AuthController extends StateNotifier<AuthState> {
       if (error.response?.statusCode == 401) {
         if (firebaseAuthEnabled) {
           await FirebaseAuth.instance.signOut();
+          await _storage.clearAdminSession();
+          await _storage.clearOwnerSession();
         } else {
           await _storage.clear();
         }
@@ -88,9 +95,11 @@ class AuthController extends StateNotifier<AuthState> {
 
   Future<void> completeFirebaseSignIn(PhoneAuthCredential credential, String fullName) async {
     if (!firebaseAuthEnabled) throw StateError('Firebase sign-in is disabled.');
+    await _storage.clearAdminSession();
+    await _storage.clearOwnerSession();
     await FirebaseAuth.instance.signInWithCredential(credential);
     try {
-      await _api.dio.post<void>('/auth/firebase/register', data: {'fullName': fullName});
+      if (!adminApp) await _api.dio.post<void>('/auth/firebase/register', data: {'fullName': fullName});
       await refreshProfile();
     } catch (_) {
       await FirebaseAuth.instance.signOut();
@@ -104,22 +113,18 @@ class AuthController extends StateNotifier<AuthState> {
     if (profile == null || profile['fullName'] is! String) throw const FormatException('Invalid profile response.');
     final ownerId = profile['ownerId'] as String?;
     state = AuthState(isAuthenticated: true, displayName: profile['fullName'] as String,
-      userId: profile['id'] as String?, isAdmin: profile['isAdmin'] == true,
+      userId: profile['id'] as String?, isAdmin: profile['isAdmin'] == true, canApplyForOwner: profile['canApplyForOwner'] == true,
       ownerId: ownerId, ownerApplicationStatus: profile['ownerApplicationStatus'] as String?,
-      role: ownerId == null ? UserRole.customer : UserRole.owner);
-  }
-
-  void switchRole(UserRole role) {
-    if (role == UserRole.owner && state.ownerId == null) return;
-    state = AuthState(isAuthenticated: true, role: role, displayName: state.displayName,
-      userId: state.userId, isAdmin: state.isAdmin,
-      ownerId: state.ownerId, ownerApplicationStatus: state.ownerApplicationStatus);
+      ownerVerificationStatus: profile['ownerVerificationStatus'] as String?,
+      role: ownerApp && ownerId != null ? UserRole.owner : UserRole.customer);
   }
 
   Future<void> signOut() async {
     await _api.dio.post<void>('/auth/logout');
     if (firebaseAuthEnabled) {
       await FirebaseAuth.instance.signOut();
+      await _storage.clearAdminSession();
+      await _storage.clearOwnerSession();
     } else {
       await _storage.clear();
     }

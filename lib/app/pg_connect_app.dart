@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:async';
 import '../core/auth/auth_controller.dart';
 import '../core/theme/app_theme.dart';
+import '../core/api/api_client.dart';
 import 'router.dart';
 import '../core/notifications/push_notifications.dart';
 import '../features/operations/operations_screens.dart';
@@ -53,7 +54,7 @@ class _PgConnectAppState extends ConsumerState<PgConnectApp> {
     final auth = ref.watch(authControllerProvider);
     return MaterialApp.router(
       scaffoldMessengerKey: messenger,
-      title: 'PG Connect',
+      title: ownerApp ? 'PG Connect Owner' : 'PG Connect',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       routerConfig: createRouter(auth),

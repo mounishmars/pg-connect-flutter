@@ -174,7 +174,7 @@ class _RentPaymentScreenState extends ConsumerState<RentPaymentScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Test rent payment')),
+    appBar: AppBar(title: const Text('Test invoice payment')),
     body: loading && enabled ? const Center(child: CircularProgressIndicator()) :
       Form(key: form, child: ListView(padding: const EdgeInsets.all(16), children: [
         const EditorialHeading('Test checkout',

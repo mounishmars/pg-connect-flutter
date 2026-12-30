@@ -7,6 +7,8 @@ import '../auth/token_storage.dart';
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:8081/api/v1');
 const developmentOtp = bool.fromEnvironment('DEVELOPMENT_OTP');
 const firebaseAuthEnabled = bool.fromEnvironment('FIREBASE_AUTH_ENABLED');
+const adminApp = bool.fromEnvironment('ADMIN_APP');
+const ownerApp = bool.fromEnvironment('OWNER_APP');
 const stripeTestCheckout = bool.fromEnvironment('STRIPE_TEST_CHECKOUT');
 const stripePublishableKey = String.fromEnvironment('STRIPE_PUBLISHABLE_KEY');
 
@@ -41,6 +43,14 @@ class ApiClient {
             ? await FirebaseAuth.instance.currentUser?.getIdToken()
             : (kDebugMode && developmentOtp ? await _tokens.readAccessToken() : null);
         if (token != null && token.isNotEmpty) options.headers['Authorization'] = 'Bearer $token';
+        if (firebaseAuthEnabled && (options.path.startsWith('/admin/') || options.path.startsWith('/admin-mfa/'))) {
+          final adminSession = await _tokens.readAdminSession();
+          if (adminSession != null && adminSession.isNotEmpty) options.headers['X-Admin-Session'] = adminSession;
+        }
+        if (firebaseAuthEnabled && ownerApp && options.path.startsWith('/') && !options.path.startsWith('//')) {
+          final ownerSession = await _tokens.readOwnerSession();
+          if (ownerSession != null && ownerSession.isNotEmpty) options.headers['X-Owner-Session'] = ownerSession;
+        }
         handler.next(options);
       } catch (error) {
         handler.reject(DioException(requestOptions: options, error: error, message: 'Unable to obtain authentication token.'));
