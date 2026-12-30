@@ -417,8 +417,9 @@ scanner; an unavailable scanner blocks submission. Administrators must open
 legacy unscanned documents before approving an application. The storage and
 scanner setup are not production-ready. Documents are retained across rejection
 and resubmission; approved account deletion removes their database rows, but
-backups may retain copies. No timed deletion is configured; legal review is
-still required. See the backend README before deployment.
+backups may retain copies. Submitted documents have no timed deletion; an
+encrypted temporary upload draft expires after 24 hours. Legal review is still
+required. See the backend README before deployment.
 
 ## Still to build
 

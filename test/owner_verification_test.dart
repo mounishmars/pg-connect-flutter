@@ -68,11 +68,17 @@ void main() {
       'pg_connect_access_token': 'token',
     });
     final api = ApiClient(TokenStorage());
+    FormData? staged;
     FormData? submitted;
+    final paths = <String>[];
     api.dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (request, handler) {
-          if (request.path == '/owner-applications') {
+          paths.add(request.path);
+          if (request.path == '/owner-applications/business-document') {
+            staged = request.data as FormData;
+            handler.resolve(Response(requestOptions: request, statusCode: 200, data: {'id': 'draft'}));
+          } else if (request.path == '/owner-applications') {
             submitted = request.data as FormData;
             handler.resolve(
               Response(
@@ -148,10 +154,10 @@ void main() {
     await tester.ensureVisible(find.text('Submit for review'));
     await tester.tap(find.text('Submit for review'));
     await tester.pumpAndSettle();
-    expect(submitted?.files.map((entry) => entry.key).toList(), [
-      'businessDocument',
-      'authorityDocument',
-    ]);
+    expect(staged?.files.map((entry) => entry.key), ['businessDocument']);
+    expect(submitted?.files.map((entry) => entry.key), ['authorityDocument']);
+    expect(submitted?.fields.firstWhere((entry) => entry.key == 'stagedBusinessDocumentId').value, 'draft');
+    expect(paths.indexOf('/owner-applications/business-document'), lessThan(paths.indexOf('/owner-applications')));
     expect(
       submitted?.fields
           .firstWhere((entry) => entry.key == 'propertyName')
@@ -159,6 +165,38 @@ void main() {
       'Test PG',
     );
     expect(find.text('Open verification'), findsOneWidget);
+  });
+
+  testWidgets('does not submit the application when staging fails', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(600, 1100));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    FlutterSecureStorage.setMockInitialValues({});
+    final api = ApiClient(TokenStorage());
+    final paths = <String>[];
+    api.dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      paths.add(request.path);
+      handler.reject(DioException(requestOptions: request,
+        response: Response(requestOptions: request, statusCode: 503, data: {'detail': 'Scanner unavailable.'}),
+        type: DioExceptionType.badResponse));
+    }));
+    final picker = TestPicker();
+    await tester.pumpWidget(ProviderScope(overrides: [
+      apiClientProvider.overrideWithValue(api),
+      ownerDocumentPickerProvider.overrideWithValue(picker.pickFile),
+    ], child: const MaterialApp(home: OwnerVerificationForm(displayName: 'Owner'))));
+    await tester.enterText(find.widgetWithText(TextFormField, 'PG name'), 'Test PG');
+    await tester.enterText(find.widgetWithText(TextFormField, 'PG address'), 'Test Road');
+    await tester.ensureVisible(find.text('Choose business document'));
+    await tester.tap(find.text('Choose business document'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Choose authority document'));
+    await tester.tap(find.text('Choose authority document'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Submit for review'));
+    await tester.tap(find.text('Submit for review'));
+    await tester.pumpAndSettle();
+    expect(paths, ['/owner-applications/business-document']);
+    expect(find.text('Scanner unavailable.'), findsOneWidget);
   });
 
   testWidgets('admin sees property and documents before approving', (

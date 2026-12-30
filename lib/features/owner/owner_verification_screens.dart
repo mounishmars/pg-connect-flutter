@@ -87,29 +87,39 @@ class _OwnerVerificationFormState extends ConsumerState<OwnerVerificationForm> {
     }
     setState(() => busy = true);
     try {
+      final dio = ref.read(apiClientProvider).dio;
+      final staged = await dio.post<Json>(
+        '/owner-applications/business-document',
+        data: FormData.fromMap({
+          'businessType': businessType,
+          'businessDocument': MultipartFile.fromBytes(
+            business!.bytes,
+            filename: business!.name,
+          ),
+        }),
+        options: Options(receiveTimeout: const Duration(seconds: 90)),
+      );
+      final draftId = staged.data?['id'];
+      if (draftId is! String || draftId.isEmpty) {
+        throw const FormatException('The server did not return a document reference.');
+      }
       final data = FormData.fromMap({
         'displayName': widget.displayName,
         'propertyName': name.text.trim(),
         'propertyAddress': address.text.trim(),
         'businessType': businessType,
         'authorityType': authorityType,
-        'businessDocument': MultipartFile.fromBytes(
-          business!.bytes,
-          filename: business!.name,
-        ),
+        'stagedBusinessDocumentId': draftId,
         'authorityDocument': MultipartFile.fromBytes(
           authority!.bytes,
           filename: authority!.name,
         ),
       });
-      await ref
-          .read(apiClientProvider)
-          .dio
-          .post<Json>(
-            '/owner-applications',
-            data: data,
-            options: Options(receiveTimeout: const Duration(seconds: 90)),
-          );
+      await dio.post<Json>(
+        '/owner-applications',
+        data: data,
+        options: Options(receiveTimeout: const Duration(seconds: 90)),
+      );
       await ref.read(authControllerProvider.notifier).refreshProfile();
       if (mounted) {
         final messenger = ScaffoldMessenger.of(context);
